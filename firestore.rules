@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Kaarkun - Seed to Sprout requests.
+// Who can do what:
+//   a user  : send a request, read and delete only their own requests
+//   the owner: read every request, write the answer, delete a request
+// An owner is a signed-in account that has a document in /admins. That document
+// can be created only by hand in the Firebase console, never from the app.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Notification addresses of the phones a person uses. Each person writes only their own.
+    match /devices/{uid} {
+      allow get, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+        && request.resource.data.tokens is list
+        && request.resource.data.tokens.size() <= 5
+        && request.resource.data.updatedAt == request.time;
+      allow list: if false;
+    }
+
+    match /sproutRequests/{id} {
+      // The document name is "<user id>_<slot>", slot 0 to 9, so one person can hold at most ten requests.
+      function validNew() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'slot', 'name', 'phone', 'idea', 'state', 'town', 'org', 'turnover', 'staff',
+                                 'lang', 'app', 'createdAt', 'status', 'answer', 'answeredAt'])
+          && d.keys().hasAll(['uid', 'slot', 'name', 'phone', 'idea', 'state', 'createdAt', 'status', 'answer', 'answeredAt'])
+          && d.uid == request.auth.uid
+          && d.slot is int && d.slot >= 0 && d.slot <= 9
+          && id == request.auth.uid + '_' + string(d.slot)
+          && text(d.name, 2, 60)
+          && d.phone is string && d.phone.matches('^[6-9][0-9]{9}$')
+          && text(d.idea, 3, 600)
+          && text(d.state, 2, 60)
+          && text(d.get('town', ''), 0, 60)
+          && text(d.get('org', ''), 0, 60)
+          && text(d.get('turnover', ''), 0, 60)
+          && text(d.get('staff', ''), 0, 60)
+          && d.get('lang', 'en-IN') in ['en-IN', 'hi-IN', 'kn-IN']
+          && text(d.get('app', ''), 0, 20)
+          && d.createdAt == request.time
+          && d.status == 'new'
+          && d.answer == ''
+          && d.answeredAt == null;
+      }
+      function validAnswer() {
+        let d = request.resource.data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['status', 'answer', 'answeredAt'])
+          && d.status == 'answered'
+          && text(d.answer, 1, 8000)
+          && d.answeredAt == request.time;
+      }
+
+      allow create: if signedIn() && validNew();
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      allow update: if isOwner() && validAnswer();
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+    }
+  }
+}

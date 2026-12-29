@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -30,6 +30,30 @@ jobs:
         run: |
           sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
 
+      - name: Seed to Sprout requests (Firebase)
+        # google-services.json comes from the Firebase console (Android app com.karkoon.app) and sits in the repository root.
+        # Without Firebase the app still builds; Seed to Sprout then shows "not switched on yet".
+        run: |
+          if [ -f google-services.json ]; then
+            grep -q '"package_name": *"com.karkoon.app"' google-services.json || { echo "::error::google-services.json is not for com.karkoon.app"; exit 1; }
+            cp google-services.json android/app/google-services.json
+            grep -q "POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application#' android/app/src/main/AndroidManifest.xml
+            echo "google-services.json added to the Android project."
+          fi
+          if grep -Eq '^[[:space:]]*apiKey[[:space:]]*:' firebase-config.js; then
+            [ -f google-services.json ] || { echo "::error::firebase-config.js is filled in but google-services.json is missing. Upload google-services.json to the repository root."; exit 1; }
+            echo "Seed to Sprout requests are switched on in this build."
+          else
+            echo "firebase-config.js is not filled in: Seed to Sprout requests stay switched off in this build."
+          fi
+
+      - name: Live scan text reader
+        # The reading model comes with the app from Play; the plugin's build tools come from Maven Central.
+        run: |
+          sed -i '0,/<activity/s##<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />\n\n        <activity#' android/app/src/main/AndroidManifest.xml
+          sed -i 's/jcenter()/mavenCentral()/' node_modules/@pantrist/capacitor-plugin-ml-kit-text-recognition/android/build.gradle
+          grep -n "DEPENDENCIES\|CAMERA" android/app/src/main/AndroidManifest.xml
+
       - name: App icon & splash from logo
         run: |
           if [ -f icon.png ]; then
@@ -40,6 +64,9 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Show Android target level (must say 36)
+        run: grep -n "SdkVersion" android/variables.gradle
+
       - name: Build debug APK
         run: |
           cd android
@@ -49,5 +76,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Karkoon-debug-apk
+          name: Kaarkun-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

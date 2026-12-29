@@ -12,9 +12,13 @@
     "lucide-react": "^0.383.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "@capacitor/core": "^7.0.0",
-    "@capacitor/android": "^7.0.0",
-    "@capacitor-community/speech-recognition": "^7.0.0"
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@pantrist/capacitor-plugin-ml-kit-text-recognition": "^8.1.1",
+    "jsqr": "^1.4.0",
+    "@capacitor/push-notifications": "^8.0.0",
+    "firebase": "^12.19.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
@@ -22,6 +26,6 @@
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4",
     "vite": "^5.3.1",
-    "@capacitor/cli": "^7.0.0"
+    "@capacitor/cli": "^8.0.0"
   }
 }

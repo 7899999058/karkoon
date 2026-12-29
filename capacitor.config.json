@@ -1,6 +1,20 @@
 {
   "appId": "com.karkoon.app",
-  "appName": "Karkoon",
+  "appName": "Kaarkun",
   "webDir": "dist",
-  "server": { "androidScheme": "https" }
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
 }
